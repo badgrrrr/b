@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>badgrr - forums</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        /* position the like button on the right inside each forum message */
+        .forum-message { position: relative; padding-right: 40px; }
+        .forum-message .lbtn { position: absolute; right: 8px; top: 8px; }
+    </style>
+</head>
+<body>
+
+    <div class="top-bar">
+        <h1>badgrr</h1>
+        <div class="actions">
+            <a class="btn" href="index.html">home</a>
+            <a class="btn" href="profile.html">profile</a>  
+            <a class="btn" href="download.html">download</a>
+            <a class="btn" href="forum.html">forums</a>
+            <button type="button" class="icon-btn">🔔</button>
+            <button type="button" class="icon-btn">⚙️</button>
+        </div>
+    </div>
+    <div class="forum-entry" style="text-align:center; margin:20px 0;">
+        <textarea placeholder="type your username here" class="forumentertext" id="usernameenter"></textarea>
+        <button type="button" id="enterForum" class="btn">go into forum</button>
+        <hr>
+        <h5>hi! this is badgrr forums.</h5>
+        <p>this is a place to discuss all about games made by badgrr. you can comment on posts and share your thoughts!</p>
+    </div>
+    <div class="forum-input" style="display:none;">
+        <textarea id="forumMessage" placeholder="Type your message here..." class="forummessage"></textarea>
+        <button type="button" id="sendMessage" class="sendbtn">➤</button>
+    </div>
+    <div class="forum-messages" id="forumMessages" style="display:none;">
+        <p>you're logged in as {username}!</p>
+    </div>
+    <script>    
+        const messageInput = document.getElementById('forumMessage');
+        const enterButton = document.getElementById('enterForum');
+        const forumInput = document.querySelector('.forum-input');
+        const forumMessagesContainer = document.getElementById('forumMessages');
+
+        let username = "";
+
+        function showForum() {
+            username = document.getElementById('usernameenter').value.trim();
+            if (!username) {
+                alert("Please enter a username.");
+                return;
+            }else {
+                alert("thanks for entering your username, " + username + "! Please be safe and respectful!");
+            }
+            forumInput.style.display = 'block';
+            forumMessagesContainer.style.display = 'block';
+            forumMessagesContainer.querySelector('p').textContent = `you're logged in as ${username}!`;
+            enterButton.parentElement.style.display = 'none';
+            messageInput.focus();
+        }
+
+        enterButton.addEventListener('click', showForum);
+        const sendButton = document.getElementById('sendMessage');
+        const socket = new WebSocket('wss://urserver.onrender.com');
+
+        function buildPayload() {
+            return {
+                type: 'forum',
+                from: username,
+                text: messageInput.value
+            };
+        }
+
+        function displayForumMessage(text, from, likes, dislikes) {
+            const forumMessages = document.getElementById('forumMessages');
+            const messageElement = document.createElement('div');
+            messageElement.className = 'forum-message';
+
+            const authorElement = document.createElement('strong');
+            authorElement.textContent = from || 'Unknown';
+            messageElement.appendChild(authorElement);
+
+            const lineElement = document.createElement('hr');
+            messageElement.appendChild(lineElement);
+
+            const contentElement = document.createElement('div');
+            contentElement.textContent = text;
+            messageElement.appendChild(contentElement);
+
+            const likebtn = document.createElement('button');
+            likebtn.textContent = '👍';
+            likebtn.className = 'lbtn';
+            likebtn.addEventListener('click', () => {
+                const payload = {
+                    type: 'like',
+                    text: text
+                };
+                // disable immediately to prevent multiple likes from same user in this session
+                likebtn.disabled = true;
+                if (socket.readyState === WebSocket.OPEN) {
+                    socket.send(JSON.stringify(payload));
+                } else {
+                    socket.addEventListener('open', () => socket.send(JSON.stringify(payload)), { once: true });
+                }
+                
+            });
+            messageElement.appendChild(likebtn);
+            const likecountbtn = document.createElement('text');
+            likecountbtn.textContent = likes;
+            likecountbtn.className = 'labtn';
+
+            messageElement.appendChild(likecountbtn);
+            const dislikebtn = document.createElement('button');
+            dislikebtn.textContent = '👎';
+            dislikebtn.className = 'dlbtn';
+            dislikebtn.addEventListener('click', () => {
+                const payload = {
+                    type: 'dislike',
+                    text: text
+                };
+                // disable immediately to prevent multiple dislikes from same user in this session
+                dislikebtn.disabled = true;
+                if (socket.readyState === WebSocket.OPEN) {
+                    socket.send(JSON.stringify(payload));
+                } else {
+                    socket.addEventListener('open', () => socket.send(JSON.stringify(payload)), { once: true });
+                }
+                
+            });
+            messageElement.appendChild(dislikebtn);
+
+            const dislikecountbtn = document.createElement('text');
+            dislikecountbtn.textContent = dislikes;
+            dislikecountbtn.className = 'dlabtn';
+            messageElement.appendChild(dislikecountbtn);
+
+            forumMessages.appendChild(messageElement);
+            forumMessages.scrollTop = forumMessages.scrollHeight;
+        }   
+
+        socket.addEventListener('message', (event) => {
+            try {
+                const data = JSON.parse(event.data);
+                console.log(data);
+                if (data.type === 'forum') {
+                    displayForumMessage(data.text, data.from, data.likes, data.dislikes);
+                }
+                if (data.type === 'like') {
+                    const messages = document.querySelectorAll('.forum-message');
+                    messages.forEach((message) => {
+                        const contentElement = message.querySelector('div');
+                        if (contentElement && contentElement.textContent === data.text) {
+                            const likecountbtn = message.querySelector('.labtn');
+                            if (likecountbtn) {
+                                likecountbtn.textContent = data.count;
+                            }
+                            // if this like came from the current user, disable the like button for that message
+                            if (data.from === username) {
+                                const likebtn = message.querySelector('.lbtn');
+                                if (likebtn) likebtn.disabled = true;
+                            }
+                        }
+                    });
+                }
+                if (data.type === 'dislike') {
+                    const messages = document.querySelectorAll('.forum-message');
+                    messages.forEach((message) => {
+                        const contentElement = message.querySelector('div');
+                        if (contentElement && contentElement.textContent === data.text) {
+                            const dislikecountbtn = message.querySelector('.dlabtn');
+                            if (dislikecountbtn) {
+                                dislikecountbtn.textContent = data.count;
+                            }
+                            // if this dislike came from the current user, disable the dislike button for that message
+                            if (data.from === username) {
+                                const dislikebtn = message.querySelector('.dlbtn');
+                                if (dislikebtn) dislikebtn.disabled = true;
+                            }
+                        }
+                    });
+                }
+                
+            } catch (err) {
+                console.error('Invalid socket message', err);
+            }
+        });
+
+        function updateMessageClass() {
+            const lines = messageInput.value.split(/\r\n|\r|\n/).length;
+            if (lines > 3) {
+                messageInput.className = 'forummessagetyping';
+            } else {
+                messageInput.className = 'forummessage';
+            }   
+        }
+
+        function sendForumMessage() {
+            const message = messageInput.value.trim();
+            if (!message) return;
+
+            const payload = buildPayload();
+            const body = JSON.stringify(payload);
+
+            // Send via WebSocket only, since the server only supports WebSocket connections.
+            //console.log(body);
+
+            if (socket.readyState === WebSocket.OPEN) {
+                socket.send(body);
+            } else {
+                socket.addEventListener('open', () => socket.send(body), { once: true });
+            }
+
+            messageInput.value = '';
+            messageInput.className = 'forummessage';
+        }
+
+        sendButton.addEventListener('click', sendForumMessage);
+        messageInput.addEventListener('input', updateMessageClass);
+        messageInput.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                sendForumMessage();
+            }
+            if (event.key === 'Enter' && event.shiftKey) {
+                // allow multiline entry
+                updateMessageClass();
+            }
+        });
+    </script>
+
+</body>
+</html>
