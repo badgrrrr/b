@@ -104,6 +104,12 @@ html, body {
             background-color: #555;
             border-radius: 5px;
         }
+        .reply-forum-message {
+            padding: 12px;
+            margin: 5px;
+            background-color: #994;
+            border-radius: 5px;
+        }
         .forumentertext {
             width: 96%;
             margin: 12px;
@@ -115,6 +121,16 @@ html, body {
             position: absolute;
             right: 8px;
             top: 8px;
+            border-radius: 5px;
+        }
+        .replybtn {
+            background-color: #666;
+            box-shadow: none;
+            outline: none;
+            position: absolute;
+            right: 8px;
+            bottom: 8px;
+            border-radius: 5px;
         }
         .labtn {
             background-color: #555;
@@ -131,6 +147,7 @@ html, body {
             position: absolute;
             right: 96px;
             top: 8px;
+            border-radius: 5px;
         }
         .dlabtn {
             background-color: #555;
@@ -139,4 +156,7 @@ html, body {
             position: absolute;
             right: 133px;
             top: 10px;
+        }
+        .replytext {
+            margin: 12px;
         }
